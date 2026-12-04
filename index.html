@@ -95,6 +95,9 @@ textarea{min-height:80px;resize:vertical}
         </div>
         <div class="f"><label for="details">Details</label>
           <textarea id="details" placeholder="Occasion, food allergies, high chair, special requests…"></textarea></div>
+        <div class="f"><label for="file">Attach a PDF (optional)</label>
+          <input id="file" type="file" accept="application/pdf,.pdf">
+          <p class="hint">PDF only, up to 5 MB (e.g. event details, menu, floor plan).</p></div>
         <div class="f"><label for="staffpin">Staff PIN (staff only, optional)</label>
           <input id="staffpin" type="password" inputmode="numeric" autocomplete="off">
           <p class="hint">Staff can use this to book within the minimum notice period.</p></div>
@@ -115,6 +118,7 @@ textarea{min-height:80px;resize:vertical}
     <div class="dash-bar">
       <div><label for="d-date">Bookings for</label><input id="d-date" type="date"></div>
       <button class="mini" id="refresh" type="button">Refresh</button>
+      <button class="mini" id="send-summary" type="button">Send summary to Telegram</button>
       <button class="mini" id="lock" type="button">Lock dashboard</button>
     </div>
     <div class="stats">
@@ -148,6 +152,9 @@ textarea{min-height:80px;resize:vertical}
   var esc=function(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML};
   var today=new Date().toLocaleDateString('en-CA');
 
+  function readB64(file){
+    return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.onerror=rej;r.readAsDataURL(file)});
+  }
   function post(p){
     return fetch(API,{method:'POST',body:JSON.stringify(p)}).then(function(r){return r.json()})
       .catch(function(){return {ok:false,error:'Could not reach the server. Please try again.'}});
@@ -214,9 +221,11 @@ textarea{min-height:80px;resize:vertical}
     if(date<today){$('error').textContent='That date has already passed.';return}
     if(C.closedWeekdays.indexOf(new Date(date+'T00:00:00').getDay())!==-1){$('error').textContent='Sorry, we are closed on that day. Please choose another date.';return}
     if(!/^(\+?60|0)1\d{8,9}$/.test(phone.replace(/[\s-]/g,''))){$('error').textContent='Please enter a valid Malaysian phone number, e.g. 0123456789.';return}
+    var file=$('file').files[0];
+    if(file&&(file.type!=='application/pdf'||file.size>5*1024*1024)){$('error').textContent='The attachment must be a PDF under 5 MB.';return}
     if(num('deposit')>num('total')){$('error').textContent='The deposit cannot be more than the total price.';return}
     $('submit').disabled=true;$('submit').textContent='Saving…';
-    post({action:'create',name:name,phone:phone,date:date,time:time,size:size,packageName:$('pkg').value.trim(),total:num('total'),deposit:num('deposit'),details:$('details').value.trim(),staffPin:$('staffpin').value})
+    (file?readB64(file):Promise.resolve('')).then(function(b64){return post({action:'create',name:name,phone:phone,date:date,time:time,size:size,packageName:$('pkg').value.trim(),total:num('total'),deposit:num('deposit'),details:$('details').value.trim(),staffPin:$('staffpin').value,fileBase64:b64,fileType:b64?'application/pdf':''})})
     .then(function(r){
       $('submit').disabled=false;$('submit').textContent='Confirm reservation';
       if(!r.ok){$('error').textContent=r.error||'Could not save the booking. Please try again.';return}
@@ -241,6 +250,16 @@ textarea{min-height:80px;resize:vertical}
   // ---- dashboard ----
   $('d-date').value=today;
   $('d-date').onchange=load;$('refresh').onclick=load;
+  $('send-summary').onclick=function(){
+    var btn=$('send-summary'),label='Send summary to Telegram';
+    if(!$('d-date').value)return;
+    btn.disabled=true;btn.textContent='Sending…';
+    post({action:'sendSummary',pin:pin(),date:$('d-date').value}).then(function(r){
+      if(r.error==='Unauthorized.'){sessionStorage.removeItem(PIN_KEY);show('book');btn.disabled=false;btn.textContent=label;return}
+      btn.textContent=r.ok?'Sent to Telegram ✓':(r.error||'Failed — try again');
+      setTimeout(function(){btn.disabled=false;btn.textContent=label},2500);
+    });
+  };
 
   function act(id,status){return post({action:'updateStatus',id:id,status:status,pin:pin()}).then(load)}
 
@@ -276,6 +295,18 @@ textarea{min-height:80px;resize:vertical}
             pdf.disabled=false;pdf.textContent=r.ok?'PDF sent ✓':(r.error||'Failed — try again');
           });
         });
+        if(b.AttachmentId){
+          var vb=chip('View attachment','',function(){
+            var w=window.open('','_blank');vb.textContent='Loading…';
+            post({action:'attachment',id:b.AttachmentId,pin:pin()}).then(function(r){
+              if(!r.ok){if(w)w.close();vb.textContent='File not found';return}
+              var bin=atob(r.data),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+              var url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
+              vb.textContent='View attachment';
+              if(w)w.location=url;else window.open(url,'_blank');
+            });
+          });
+        }
         if(b.Status==='booked'){
           chip('Check in','p',function(){act(b.ID,'seated')});
           var cx=chip('Cancel','d',function(){
