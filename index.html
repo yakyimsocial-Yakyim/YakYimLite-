@@ -58,6 +58,13 @@ textarea{min-height:80px;resize:vertical}
 .chip.p{background:var(--gold);border-color:var(--gold);color:#fff}
 .chip.d{border-color:var(--red);color:var(--red)}.chip.d.c{background:var(--red);color:#fff}
 .badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--gold-l);color:var(--gold-d);margin-left:6px}
+.tog{display:flex;border:1.5px solid var(--gold);border-radius:6px;overflow:hidden}
+.dash-bar>.tog{min-width:0}
+.tog button{font:600 13px inherit;font-family:inherit;padding:10px 16px;border:0;background:#fff;color:var(--gold-d);cursor:pointer}
+.tog button.on{background:var(--gold);color:#fff}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;width:100%;text-align:left;font:inherit;color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:6px;background:#fff;padding:12px 16px;margin-bottom:10px;cursor:pointer}
+.mrow:hover{background:var(--cream)}
+.mrow b{color:var(--gold-d)}
 .empty{text-align:center;padding:36px;color:#8a7d5c}
 .ov{position:fixed;inset:0;background:rgba(42,36,24,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
 .ov form,.ov .box{background:#fff;border-radius:8px;padding:24px;width:100%;max-width:320px}
@@ -116,7 +123,9 @@ textarea{min-height:80px;resize:vertical}
   <!-- DASHBOARD -->
   <section class="view" id="view-dash">
     <div class="dash-bar">
-      <div><label for="d-date">Bookings for</label><input id="d-date" type="date"></div>
+      <div class="tog"><button type="button" class="on" id="m-day">Day</button><button type="button" id="m-month">Month</button></div>
+      <div id="day-wrap"><label for="d-date">Bookings for</label><input id="d-date" type="date"></div>
+      <div id="month-wrap" class="hidden"><label for="d-month">Bookings for month</label><input id="d-month" type="month"></div>
       <button class="mini" id="refresh" type="button">Refresh</button>
       <button class="mini" id="send-summary" type="button">Send summary to Telegram</button>
       <button class="mini" id="lock" type="button">Lock dashboard</button>
@@ -127,6 +136,7 @@ textarea{min-height:80px;resize:vertical}
       <div class="stat"><b id="s-total">0</b><span>Total (RM)</span></div>
       <div class="stat"><b id="s-bal">0</b><span>Balance due (RM)</span></div>
     </div>
+    <div id="month-list" class="hidden"></div>
     <div id="rail"></div>
   </section>
 </div>
@@ -284,8 +294,55 @@ textarea{min-height:80px;resize:vertical}
 
   function act(id,status){return post({action:'updateStatus',id:id,status:status,pin:pin()}).then(load)}
 
+  var mode='day';
+  $('d-month').value=today.slice(0,7);
+  function setMode(m){
+    mode=m;
+    $('m-day').classList.toggle('on',m==='day');$('m-month').classList.toggle('on',m==='month');
+    $('day-wrap').classList.toggle('hidden',m!=='day');$('month-wrap').classList.toggle('hidden',m!=='month');
+    $('send-summary').classList.toggle('hidden',m!=='day');
+    $('rail').classList.toggle('hidden',m!=='day');$('month-list').classList.toggle('hidden',m!=='month');
+    load();
+  }
+  $('m-day').onclick=function(){if(mode!=='day')setMode('day')};
+  $('m-month').onclick=function(){if(mode!=='month')setMode('month')};
+  $('d-month').onchange=load;
+
+  function loadMonth(){
+    var ml=$('month-list');
+    if(!$('d-month').value){ml.innerHTML='<div class="empty">Please choose a month.</div>';return}
+    ml.innerHTML='<div class="empty">Loading…</div>';
+    post({action:'list',pin:pin(),month:$('d-month').value}).then(function(r){
+      if(!r.ok){
+        if(r.error==='Unauthorized.'){sessionStorage.removeItem(PIN_KEY);show('book')}
+        else ml.innerHTML='<div class="empty">'+esc(r.error||'Could not load bookings.')+'</div>';
+        return;
+      }
+      var days={},tot={n:0,g:0,t:0,b:0};
+      r.bookings.forEach(function(b){
+        var d=days[b.Date]||(days[b.Date]={n:0,g:0,t:0,b:0,c:0});
+        if(b.Status==='cancelled'){d.c++;return}
+        var g=Number(b.Size)||0,t=Number(b.Total)||0,bal=Number(b.Balance)||0;
+        d.n++;d.g+=g;d.t+=t;d.b+=bal;tot.n++;tot.g+=g;tot.t+=t;tot.b+=bal;
+      });
+      $('s-count').textContent=tot.n;$('s-guests').textContent=tot.g;$('s-total').textContent=tot.t.toFixed(2);$('s-bal').textContent=tot.b.toFixed(2);
+      var keys=Object.keys(days).sort();
+      if(!keys.length){ml.innerHTML='<div class="empty">No bookings this month yet.</div>';return}
+      ml.innerHTML='';
+      keys.forEach(function(k){
+        var d=days[k],row=document.createElement('button');
+        row.type='button';row.className='mrow';
+        var label=new Date(k+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+        row.innerHTML='<b>'+esc(label)+'</b><span class="meta">'+d.n+' booking'+(d.n===1?'':'s')+' · '+d.g+' guests · '+money(d.t)+' · balance '+money(d.b)+(d.c?' · '+d.c+' cancelled':'')+'</span>';
+        row.onclick=function(){$('d-date').value=k;setMode('day')};
+        ml.appendChild(row);
+      });
+    });
+  }
+
   function load(){
     if(!pin())return;
+    if(mode==='month'){loadMonth();return}
     $('rail').innerHTML='<div class="empty">Loading…</div>';
     post({action:'list',pin:pin(),date:$('d-date').value}).then(function(r){
       if(!r.ok){
