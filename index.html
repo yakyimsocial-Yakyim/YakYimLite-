@@ -95,9 +95,9 @@ textarea{min-height:80px;resize:vertical}
         </div>
         <div class="f"><label for="details">Details</label>
           <textarea id="details" placeholder="Occasion, food allergies, high chair, special requests…"></textarea></div>
-        <div class="f"><label for="file">Attach a PDF (optional)</label>
-          <input id="file" type="file" accept="application/pdf,.pdf">
-          <p class="hint">PDF only, up to 5 MB (e.g. event details, menu, floor plan).</p></div>
+        <div class="f"><label for="file">Attach a PDF or photo (optional)</label>
+          <input id="file" type="file" accept="application/pdf,.pdf,image/*">
+          <p class="hint">PDF (up to 5 MB) or a photo, e.g. event details, menu, floor plan, handwritten note.</p></div>
         <div class="f"><label for="staffpin">Staff PIN (staff only, optional)</label>
           <input id="staffpin" type="password" inputmode="numeric" autocomplete="off">
           <p class="hint">Staff can use this to book within the minimum notice period.</p></div>
@@ -154,6 +154,25 @@ textarea{min-height:80px;resize:vertical}
 
   function readB64(file){
     return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.onerror=rej;r.readAsDataURL(file)});
+  }
+  function prepFile(file){
+    if(file.type==='application/pdf')return readB64(file).then(function(d){return {data:d,type:'application/pdf'}},function(){return {error:1}});
+    return new Promise(function(res){
+      var fr=new FileReader();
+      fr.onload=function(){
+        var img=new Image();
+        img.onload=function(){
+          var m=1600,w=img.width,h=img.height;
+          if(w>m||h>m){if(w>=h){h=Math.round(h*m/w);w=m}else{w=Math.round(w*m/h);h=m}}
+          var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+          res({data:c.toDataURL('image/jpeg',0.85).split(',')[1],type:'image/jpeg'});
+        };
+        img.onerror=function(){res({error:1})};
+        img.src=fr.result;
+      };
+      fr.onerror=function(){res({error:1})};
+      fr.readAsDataURL(file);
+    });
   }
   function post(p){
     return fetch(API,{method:'POST',body:JSON.stringify(p)}).then(function(r){return r.json()})
@@ -222,10 +241,12 @@ textarea{min-height:80px;resize:vertical}
     if(C.closedWeekdays.indexOf(new Date(date+'T00:00:00').getDay())!==-1){$('error').textContent='Sorry, we are closed on that day. Please choose another date.';return}
     if(!/^(\+?60|0)1\d{8,9}$/.test(phone.replace(/[\s-]/g,''))){$('error').textContent='Please enter a valid Malaysian phone number, e.g. 0123456789.';return}
     var file=$('file').files[0];
-    if(file&&(file.type!=='application/pdf'||file.size>5*1024*1024)){$('error').textContent='The attachment must be a PDF under 5 MB.';return}
+    var isPdf=file&&file.type==='application/pdf',isImg=file&&file.type.indexOf('image/')===0;
+    if(file&&!isPdf&&!isImg){$('error').textContent='Please attach a PDF or a photo.';return}
+    if(isPdf&&file.size>5*1024*1024){$('error').textContent='The PDF must be under 5 MB.';return}
     if(num('deposit')>num('total')){$('error').textContent='The deposit cannot be more than the total price.';return}
     $('submit').disabled=true;$('submit').textContent='Saving…';
-    (file?readB64(file):Promise.resolve('')).then(function(b64){return post({action:'create',name:name,phone:phone,date:date,time:time,size:size,packageName:$('pkg').value.trim(),total:num('total'),deposit:num('deposit'),details:$('details').value.trim(),staffPin:$('staffpin').value,fileBase64:b64,fileType:b64?'application/pdf':''})})
+    (file?prepFile(file):Promise.resolve({data:'',type:''})).then(function(f){if(f.error)return {ok:false,error:'Could not read that file. Please try a JPG, PNG or PDF.'};return post({action:'create',name:name,phone:phone,date:date,time:time,size:size,packageName:$('pkg').value.trim(),total:num('total'),deposit:num('deposit'),details:$('details').value.trim(),staffPin:$('staffpin').value,fileBase64:f.data,fileType:f.type})})
     .then(function(r){
       $('submit').disabled=false;$('submit').textContent='Confirm reservation';
       if(!r.ok){$('error').textContent=r.error||'Could not save the booking. Please try again.';return}
@@ -301,7 +322,7 @@ textarea{min-height:80px;resize:vertical}
             post({action:'attachment',id:b.AttachmentId,pin:pin()}).then(function(r){
               if(!r.ok){if(w)w.close();vb.textContent='File not found';return}
               var bin=atob(r.data),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-              var url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
+              var url=URL.createObjectURL(new Blob([u8],{type:r.mimeType||'application/pdf'}));
               vb.textContent='View attachment';
               if(w)w.location=url;else window.open(url,'_blank');
             });
