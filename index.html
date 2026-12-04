@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yakyim Lite Thai Kitchen — Reservations</title>
+<style>
+:root{--gold:#B8902E;--gold-d:#8A6A1C;--gold-l:#F5E9C8;--cream:#FFFCF4;--ink:#2A2418;--line:#E6D9B5;--red:#B33A1E;--green:#2F7D4F}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0}
+.app{max-width:960px;margin:0 auto;padding:20px 16px 50px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--gold);padding-bottom:14px;margin-bottom:24px}
+.top h1{font-size:clamp(24px,5vw,34px);color:var(--gold);letter-spacing:.01em}
+.top p{margin:2px 0 0;color:var(--gold-d);font-size:13px}
+.tabs{display:flex;gap:8px}
+.tab{font:600 14px inherit;font-family:inherit;padding:9px 16px;border-radius:999px;border:1.5px solid var(--gold);background:#fff;color:var(--gold-d);cursor:pointer}
+.tab.on{background:var(--gold);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold-l);outline-offset:1px;border-color:var(--gold)}
+.view{display:none}.view.on{display:block}
+.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+form.card,.panel{border:1px solid var(--line);border-radius:8px;padding:24px}
+.panel{background:var(--cream);position:sticky;top:16px}
+.card h2,.panel h3{color:var(--gold-d);margin-bottom:14px}
+.f{margin-bottom:14px}
+label{display:block;font-weight:600;font-size:13px;margin-bottom:5px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.row{grid-template-columns:1fr}}
+.hint{font-size:12px;color:#7a6d4d;margin:5px 0 0}
+.btn{width:100%;font:700 15px inherit;font-family:inherit;padding:13px;border:0;border-radius:6px;background:var(--gold);color:#fff;cursor:pointer}
+.btn:hover{background:var(--gold-d)}.btn:disabled{background:#bbb;cursor:not-allowed}
+.err{color:var(--red);font-weight:600;font-size:13px;min-height:18px;margin-top:8px}
+.line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line)}
+.line.big{font-weight:700;font-size:18px;color:var(--gold-d);border:0;padding-top:12px}
+.ticket{margin-top:22px;border:2px solid var(--gold);border-radius:8px;padding:20px;max-width:440px;background:var(--cream)}
+.ticket h3{color:var(--gold-d);margin-bottom:8px}
+.dash-bar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px}
+.dash-bar>div{min-width:170px}
+.mini{font:600 13px inherit;font-family:inherit;padding:10px 14px;border:1.5px solid var(--gold);border-radius:6px;background:#fff;color:var(--gold-d);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}}
+.stat{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--cream)}
+.stat b{display:block;font:700 24px Georgia,serif;color:var(--gold-d)}
+.stat span{font-size:12px;color:#7a6d4d}
+.slip{display:flex;gap:16px;border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:6px;padding:14px 16px;margin-bottom:12px}
+.slip.seated{border-left-color:var(--green)}.slip.cancelled{border-left-color:var(--red);opacity:.55}
+.time{font:700 19px Georgia,serif;min-width:62px}
+.body{flex:1;min-width:0}
+.meta{font-size:13px;color:#6a5e40}
+.det{font-style:italic;color:var(--gold-d);margin-top:4px;word-break:break-word}
+.money{font-size:13px;margin-top:6px;font-weight:600}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{font:700 12px inherit;font-family:inherit;padding:6px 12px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;cursor:pointer}
+.chip.p{background:var(--gold);border-color:var(--gold);color:#fff}
+.chip.d{border-color:var(--red);color:var(--red)}.chip.d.c{background:var(--red);color:#fff}
+.badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--gold-l);color:var(--gold-d);margin-left:6px}
+.empty{text-align:center;padding:36px;color:#8a7d5c}
+.ov{position:fixed;inset:0;background:rgba(42,36,24,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.ov form,.ov .box{background:#fff;border-radius:8px;padding:24px;width:100%;max-width:320px}
+.ov input{text-align:center;letter-spacing:.2em;font-size:18px;margin:10px 0}
+.pa{display:flex;gap:8px}.pa .mini,.pa .btn{flex:1;padding:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div><h1>Yakyim Lite Thai Kitchen</h1><p>Table &amp; package reservations</p></div>
+    <nav class="tabs">
+      <button class="tab on" id="tab-book" type="button">Book a table</button>
+      <button class="tab" id="tab-dash" type="button">Staff dashboard</button>
+    </nav>
+  </header>
+
+  <!-- BOOKING -->
+  <section class="view on" id="view-book">
+    <div class="grid">
+      <form class="card" id="form" novalidate>
+        <h2>Reserve your table</h2>
+        <div class="f"><label for="name">Name</label><input id="name" autocomplete="name" required></div>
+        <div class="f"><label for="phone">Phone number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0123456789" required>
+          <p class="hint">Malaysian number, 10 or 11 digits. We use it to verify your booking.</p></div>
+        <div class="row">
+          <div class="f"><label for="date">Date</label><input id="date" type="date" required></div>
+          <div class="f"><label for="size">Guests</label><input id="size" type="number" min="1" value="2" required></div>
+        </div>
+        <div class="f"><label for="time">Time</label><select id="time" required><option value="">Select a time</option></select></div>
+        <div class="f"><label for="pkg">Package</label><input id="pkg" maxlength="120" placeholder="e.g. Birthday set for 10 guests"></div>
+        <div class="row">
+          <div class="f"><label for="total">Total price (RM)</label><input id="total" type="number" min="0" step="0.01" placeholder="0.00"></div>
+          <div class="f"><label for="deposit">Deposit (RM)</label><input id="deposit" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        </div>
+        <div class="f"><label for="details">Details</label>
+          <textarea id="details" placeholder="Occasion, food allergies, high chair, special requests…"></textarea></div>
+        <div class="f"><label for="staffpin">Staff PIN (staff only, optional)</label>
+          <input id="staffpin" type="password" inputmode="numeric" autocomplete="off">
+          <p class="hint">Staff can use this to book within the minimum notice period.</p></div>
+        <button class="btn" id="submit" type="submit">Confirm reservation</button>
+        <p class="err" id="error" role="alert" aria-live="polite"></p>
+      </form>
+
+      <aside class="panel">
+        <h3>Price summary</h3>
+        <div id="price"><p class="hint">Enter the package, total price and deposit to see the balance.</p></div>
+      </aside>
+    </div>
+    <div class="ticket hidden" id="ticket" tabindex="-1"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="view" id="view-dash">
+    <div class="dash-bar">
+      <div><label for="d-date">Bookings for</label><input id="d-date" type="date"></div>
+      <button class="mini" id="refresh" type="button">Refresh</button>
+      <button class="mini" id="lock" type="button">Lock dashboard</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-count">0</b><span>Bookings</span></div>
+      <div class="stat"><b id="s-guests">0</b><span>Guests</span></div>
+      <div class="stat"><b id="s-total">0</b><span>Total (RM)</span></div>
+      <div class="stat"><b id="s-bal">0</b><span>Balance due (RM)</span></div>
+    </div>
+    <div id="rail"></div>
+  </section>
+</div>
+
+<div class="ov hidden" id="pin-ov">
+  <form id="pin-form">
+    <h3>Staff access</h3>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+    <p class="err" id="pin-err" role="alert"></p>
+    <div class="pa"><button class="mini" type="button" id="pin-x">Cancel</button><button class="btn" id="pin-ok" type="submit">Unlock</button></div>
+  </form>
+</div>
+
+<script>
+(function(){
+  // Paste your deployed Apps Script Web App URL here.
+  var API='PASTE_WEB_APP_URL_HERE';
+  var $=function(id){return document.getElementById(id)};
+  var C={slots:[],closedWeekdays:[],packages:[]};
+  var PIN_KEY='yakyim_lite_pin';
+  var pin=function(){return sessionStorage.getItem(PIN_KEY)||''};
+  var money=function(n){return 'RM '+Number(n||0).toFixed(2)};
+  var esc=function(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML};
+  var today=new Date().toLocaleDateString('en-CA');
+
+  function post(p){
+    return fetch(API,{method:'POST',body:JSON.stringify(p)}).then(function(r){return r.json()})
+      .catch(function(){return {ok:false,error:'Could not reach the server. Please try again.'}});
+  }
+  function num(id){return Math.round((parseFloat($(id).value)||0)*100)/100}
+
+  // ---- tabs + PIN ----
+  function show(which){
+    $('tab-book').classList.toggle('on',which==='book');
+    $('tab-dash').classList.toggle('on',which==='dash');
+    $('view-book').classList.toggle('on',which==='book');
+    $('view-dash').classList.toggle('on',which==='dash');
+    if(which==='dash')load();
+  }
+  $('tab-book').onclick=function(){show('book')};
+  $('tab-dash').onclick=function(){
+    if(pin()){show('dash');return}
+    $('pin').value='';$('pin-err').textContent='';$('pin-ov').classList.remove('hidden');$('pin').focus();
+  };
+  $('pin-x').onclick=function(){$('pin-ov').classList.add('hidden')};
+  $('pin-form').onsubmit=function(e){
+    e.preventDefault();
+    var v=$('pin').value;if(!v){$('pin-err').textContent='Enter the PIN.';return}
+    $('pin-ok').disabled=true;
+    post({action:'verifyPin',pin:v}).then(function(r){
+      $('pin-ok').disabled=false;
+      if(r.ok){sessionStorage.setItem(PIN_KEY,v);$('pin-ov').classList.add('hidden');show('dash')}
+      else{$('pin-err').textContent=r.error||'Incorrect PIN.';$('pin').value=''}
+    });
+  };
+  $('lock').onclick=function(){sessionStorage.removeItem(PIN_KEY);show('book')};
+
+  // ---- booking form ----
+  function renderPrice(){
+    var t=num('total'),d=num('deposit'),name=$('pkg').value.trim();
+    if(!t&&!d&&!name){$('price').innerHTML='<p class="hint">Enter the package, total price and deposit to see the balance.</p>';return}
+    $('price').innerHTML=
+      '<div class="line"><span>Package</span><span>'+esc(name||'No package')+'</span></div>'+
+      '<div class="line"><span>Total price</span><span>'+money(t)+'</span></div>'+
+      '<div class="line"><span>Deposit</span><span>'+money(d)+'</span></div>'+
+      '<div class="line big"><span>Balance to pay</span><span>'+money(Math.max(t-d,0))+'</span></div>'+
+      (d>t?'<p class="err">The deposit cannot be more than the total price.</p>':'<p class="hint">The deposit secures your booking. The balance is paid at the restaurant.</p>');
+  }
+  ['pkg','total','deposit'].forEach(function(id){$(id).addEventListener('input',renderPrice)});
+
+  $('date').value=today;$('date').min=today;
+
+  function init(){
+    if(API.indexOf('https://script.google.com')!==0){
+      $('error').textContent='Setup needed: paste your Web App URL into API in index.html.';return;
+    }
+    fetch(API+'?action=config').then(function(r){return r.json()}).then(function(d){
+      if(!d.ok)throw 0;
+      C=d.config;
+      C.slots.forEach(function(t){var o=document.createElement('option');o.value=t;o.textContent=t;$('time').appendChild(o)});
+      renderPrice();
+    }).catch(function(){$('error').textContent='Could not load booking options. Please refresh the page.'});
+  }
+
+  $('form').onsubmit=function(e){
+    e.preventDefault();$('error').textContent='';
+    var name=$('name').value.trim(),phone=$('phone').value.trim(),date=$('date').value,time=$('time').value,size=parseInt($('size').value,10);
+    if(!name||!phone||!date||!time||!size||size<1){$('error').textContent='Please fill in all required fields.';return}
+    if(date<today){$('error').textContent='That date has already passed.';return}
+    if(C.closedWeekdays.indexOf(new Date(date+'T00:00:00').getDay())!==-1){$('error').textContent='Sorry, we are closed on that day. Please choose another date.';return}
+    if(!/^(\+?60|0)1\d{8,9}$/.test(phone.replace(/[\s-]/g,''))){$('error').textContent='Please enter a valid Malaysian phone number, e.g. 0123456789.';return}
+    if(num('deposit')>num('total')){$('error').textContent='The deposit cannot be more than the total price.';return}
+    $('submit').disabled=true;$('submit').textContent='Saving…';
+    post({action:'create',name:name,phone:phone,date:date,time:time,size:size,packageName:$('pkg').value.trim(),total:num('total'),deposit:num('deposit'),details:$('details').value.trim(),staffPin:$('staffpin').value})
+    .then(function(r){
+      $('submit').disabled=false;$('submit').textContent='Confirm reservation';
+      if(!r.ok){$('error').textContent=r.error||'Could not save the booking. Please try again.';return}
+      var b=r.booking,t=$('ticket');
+      t.classList.remove('hidden');
+      t.innerHTML='<h3>Reservation confirmed</h3>'+
+        '<div class="line"><span>Booking No.</span><span>'+esc(b.bookingNo)+'</span></div>'+
+        '<div class="line"><span>Code</span><span>'+esc(b.id)+'</span></div>'+
+        '<div class="line"><span>Name</span><span>'+esc(name)+'</span></div>'+
+        '<div class="line"><span>When</span><span>'+esc(date)+' '+esc(time)+'</span></div>'+
+        '<div class="line"><span>Guests</span><span>'+size+'</span></div>'+
+        '<div class="line"><span>Package</span><span>'+esc(b.package)+'</span></div>'+
+        '<div class="line"><span>Total price</span><span>'+money(b.total)+'</span></div>'+
+        '<div class="line"><span>Deposit</span><span>'+money(b.deposit)+'</span></div>'+
+        '<div class="line big"><span>Balance to pay</span><span>'+money(b.balance)+'</span></div>'+
+        '<p class="hint">We hold your table for 15 minutes from your reserved time. Please contact our staff to change your booking.</p>';
+      t.focus();
+      $('form').reset();$('date').value=date;$('size').value=2;renderPrice();
+    });
+  };
+
+  // ---- dashboard ----
+  $('d-date').value=today;
+  $('d-date').onchange=load;$('refresh').onclick=load;
+
+  function act(id,status){return post({action:'updateStatus',id:id,status:status,pin:pin()}).then(load)}
+
+  function load(){
+    if(!pin())return;
+    $('rail').innerHTML='<div class="empty">Loading…</div>';
+    post({action:'list',pin:pin(),date:$('d-date').value}).then(function(r){
+      if(!r.ok){
+        if(r.error==='Unauthorized.'){sessionStorage.removeItem(PIN_KEY);show('book')}
+        else $('rail').innerHTML='<div class="empty">'+esc(r.error||'Could not load bookings.')+'</div>';
+        return;
+      }
+      var list=r.bookings.slice().sort(function(a,b){return a.Time<b.Time?-1:a.Time>b.Time?1:(a.BookingNo-b.BookingNo)});
+      var act_=list.filter(function(b){return b.Status!=='cancelled'});
+      var sum=function(k){return act_.reduce(function(s,b){return s+(Number(b[k])||0)},0)};
+      $('s-count').textContent=act_.length;$('s-guests').textContent=sum('Size');
+      $('s-total').textContent=sum('Total').toFixed(2);$('s-bal').textContent=sum('Balance').toFixed(2);
+      if(!list.length){$('rail').innerHTML='<div class="empty">No bookings for this day yet.</div>';return}
+      $('rail').innerHTML='';
+      list.forEach(function(b){
+        var el=document.createElement('div');el.className='slip '+b.Status;
+        el.innerHTML='<div class="time">'+esc(b.Time)+'<div class="meta">No. '+esc(b.BookingNo)+'</div></div>'+
+          '<div class="body"><div><b>'+esc(b.Name)+'</b><span class="badge">'+esc(b.Status)+'</span></div>'+
+          '<div class="meta">'+esc(b.Size)+' guests · '+esc(b.Phone)+' · '+esc(b.Package)+'</div>'+
+          (b.Details?'<div class="det">'+esc(b.Details)+'</div>':'')+
+          '<div class="money">Total '+money(b.Total)+' · Deposit '+money(b.Deposit)+' · Balance '+money(b.Balance)+'</div>'+
+          '<div class="acts"></div></div>';
+        var a=el.querySelector('.acts');
+        function chip(txt,cls,fn){var c=document.createElement('button');c.type='button';c.className='chip '+(cls||'');c.textContent=txt;c.onclick=fn;a.appendChild(c);return c}
+        var pdf=chip('Resend PDF to Telegram','',function(){
+          pdf.disabled=true;pdf.textContent='Sending…';
+          post({action:'resendPdf',id:b.ID,pin:pin()}).then(function(r){
+            pdf.disabled=false;pdf.textContent=r.ok?'PDF sent ✓':(r.error||'Failed — try again');
+          });
+        });
+        if(b.Status==='booked'){
+          chip('Check in','p',function(){act(b.ID,'seated')});
+          var cx=chip('Cancel','d',function(){
+            if(!cx.classList.contains('c')){cx.textContent='Confirm cancel?';cx.classList.add('c')}
+            else act(b.ID,'cancelled');
+          });
+        }
+        $('rail').appendChild(el);
+      });
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
