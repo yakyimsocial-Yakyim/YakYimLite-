@@ -19,7 +19,7 @@ h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold-l);outline-offset:1px;border-color:var(--gold)}
 .view{display:none}.view.on{display:block}
 .hidden{display:none!important}
-.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;align-items:start}
+.grid{display:grid;grid-template-columns:1fr;max-width:640px;margin:0 auto}
 @media(max-width:760px){.grid{grid-template-columns:1fr}}
 form.card,.panel{border:1px solid var(--line);border-radius:8px;padding:24px}
 .panel{background:var(--cream);position:sticky;top:16px}
@@ -41,7 +41,7 @@ textarea{min-height:80px;resize:vertical}
 .dash-bar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px}
 .dash-bar>div{min-width:170px}
 .mini{font:600 13px inherit;font-family:inherit;padding:10px 14px;border:1.5px solid var(--gold);border-radius:6px;background:#fff;color:var(--gold-d);cursor:pointer}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
 @media(max-width:600px){.stats{grid-template-columns:1fr 1fr}}
 .stat{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--cream)}
 .stat b{display:block;font:700 24px Georgia,serif;color:var(--gold-d)}
@@ -75,7 +75,7 @@ textarea{min-height:80px;resize:vertical}
 <body>
 <div class="app">
   <header class="top">
-    <div><h1>Yakyim Lite Thai Kitchen</h1><p>Table &amp; package reservations</p></div>
+    <div><h1>Yakyim Lite Thai Kitchen</h1><p>Table reservations</p></div>
     <nav class="tabs">
       <button class="tab on" id="tab-book" type="button">Book a table</button>
       <button class="tab" id="tab-dash" type="button">Staff dashboard</button>
@@ -95,11 +95,6 @@ textarea{min-height:80px;resize:vertical}
           <div class="f"><label for="size">Guests</label><input id="size" type="number" min="1" value="2" required></div>
         </div>
         <div class="f"><label for="time">Time</label><select id="time" required><option value="">Select a time</option></select></div>
-        <div class="f"><label for="pkg">Package</label><input id="pkg" maxlength="120" placeholder="e.g. Birthday set for 10 guests"></div>
-        <div class="row">
-          <div class="f"><label for="total">Total price (RM)</label><input id="total" type="number" min="0" step="0.01" placeholder="0.00"></div>
-          <div class="f"><label for="deposit">Deposit (RM)</label><input id="deposit" type="number" min="0" step="0.01" placeholder="0.00"></div>
-        </div>
         <div class="f"><label for="details">Details</label>
           <textarea id="details" placeholder="Occasion, food allergies, high chair, special requests…"></textarea></div>
         <div class="f"><label for="file">Attach a PDF or photo (optional)</label>
@@ -112,10 +107,6 @@ textarea{min-height:80px;resize:vertical}
         <p class="err" id="error" role="alert" aria-live="polite"></p>
       </form>
 
-      <aside class="panel">
-        <h3>Price summary</h3>
-        <div id="price"><p class="hint">Enter the package, total price and deposit to see the balance.</p></div>
-      </aside>
     </div>
     <div class="ticket hidden" id="ticket" tabindex="-1"></div>
   </section>
@@ -133,8 +124,6 @@ textarea{min-height:80px;resize:vertical}
     <div class="stats">
       <div class="stat"><b id="s-count">0</b><span>Bookings</span></div>
       <div class="stat"><b id="s-guests">0</b><span>Guests</span></div>
-      <div class="stat"><b id="s-total">0</b><span>Total (RM)</span></div>
-      <div class="stat"><b id="s-bal">0</b><span>Balance due (RM)</span></div>
     </div>
     <div id="month-list" class="hidden"></div>
     <div id="rail"></div>
@@ -188,7 +177,6 @@ textarea{min-height:80px;resize:vertical}
     return fetch(API,{method:'POST',body:JSON.stringify(p)}).then(function(r){return r.json()})
       .catch(function(){return {ok:false,error:'Could not reach the server. Please try again.'}});
   }
-  function num(id){return Math.round((parseFloat($(id).value)||0)*100)/100}
 
   // ---- tabs + PIN ----
   function show(which){
@@ -217,17 +205,6 @@ textarea{min-height:80px;resize:vertical}
   $('lock').onclick=function(){sessionStorage.removeItem(PIN_KEY);show('book')};
 
   // ---- booking form ----
-  function renderPrice(){
-    var t=num('total'),d=num('deposit'),name=$('pkg').value.trim();
-    if(!t&&!d&&!name){$('price').innerHTML='<p class="hint">Enter the package, total price and deposit to see the balance.</p>';return}
-    $('price').innerHTML=
-      '<div class="line"><span>Package</span><span>'+esc(name||'No package')+'</span></div>'+
-      '<div class="line"><span>Total price</span><span>'+money(t)+'</span></div>'+
-      '<div class="line"><span>Deposit</span><span>'+money(d)+'</span></div>'+
-      '<div class="line big"><span>Balance to pay</span><span>'+money(Math.max(t-d,0))+'</span></div>'+
-      (d>t?'<p class="err">The deposit cannot be more than the total price.</p>':'<p class="hint">The deposit secures your booking. The balance is paid at the restaurant.</p>');
-  }
-  ['pkg','total','deposit'].forEach(function(id){$(id).addEventListener('input',renderPrice)});
 
   $('date').value=today;$('date').min=today;
 
@@ -239,7 +216,6 @@ textarea{min-height:80px;resize:vertical}
       if(!d.ok)throw 0;
       C=d.config;
       C.slots.forEach(function(t){var o=document.createElement('option');o.value=t;o.textContent=t;$('time').appendChild(o)});
-      renderPrice();
     }).catch(function(){$('error').textContent='Could not load booking options. Please refresh the page.'});
   }
 
@@ -254,9 +230,8 @@ textarea{min-height:80px;resize:vertical}
     var isPdf=file&&file.type==='application/pdf',isImg=file&&file.type.indexOf('image/')===0;
     if(file&&!isPdf&&!isImg){$('error').textContent='Please attach a PDF or a photo.';return}
     if(isPdf&&file.size>5*1024*1024){$('error').textContent='The PDF must be under 5 MB.';return}
-    if(num('deposit')>num('total')){$('error').textContent='The deposit cannot be more than the total price.';return}
     $('submit').disabled=true;$('submit').textContent='Saving…';
-    (file?prepFile(file):Promise.resolve({data:'',type:''})).then(function(f){if(f.error)return {ok:false,error:'Could not read that file. Please try a JPG, PNG or PDF.'};return post({action:'create',name:name,phone:phone,date:date,time:time,size:size,packageName:$('pkg').value.trim(),total:num('total'),deposit:num('deposit'),details:$('details').value.trim(),staffPin:$('staffpin').value,fileBase64:f.data,fileType:f.type})})
+    (file?prepFile(file):Promise.resolve({data:'',type:''})).then(function(f){if(f.error)return {ok:false,error:'Could not read that file. Please try a JPG, PNG or PDF.'};return post({action:'create',name:name,phone:phone,date:date,time:time,size:size,details:$('details').value.trim(),staffPin:$('staffpin').value,fileBase64:f.data,fileType:f.type})})
     .then(function(r){
       $('submit').disabled=false;$('submit').textContent='Confirm reservation';
       if(!r.ok){$('error').textContent=r.error||'Could not save the booking. Please try again.';return}
@@ -268,13 +243,9 @@ textarea{min-height:80px;resize:vertical}
         '<div class="line"><span>Name</span><span>'+esc(name)+'</span></div>'+
         '<div class="line"><span>When</span><span>'+esc(date)+' '+esc(time)+'</span></div>'+
         '<div class="line"><span>Guests</span><span>'+size+'</span></div>'+
-        '<div class="line"><span>Package</span><span>'+esc(b.package)+'</span></div>'+
-        '<div class="line"><span>Total price</span><span>'+money(b.total)+'</span></div>'+
-        '<div class="line"><span>Deposit</span><span>'+money(b.deposit)+'</span></div>'+
-        '<div class="line big"><span>Balance to pay</span><span>'+money(b.balance)+'</span></div>'+
         '<p class="hint">We hold your table for 15 minutes from your reserved time. Please contact our staff to change your booking.</p>';
       t.focus();
-      $('form').reset();$('date').value=date;$('size').value=2;renderPrice();
+      $('form').reset();$('date').value=date;$('size').value=2;
     });
   };
 
@@ -322,10 +293,10 @@ textarea{min-height:80px;resize:vertical}
       r.bookings.forEach(function(b){
         var d=days[b.Date]||(days[b.Date]={n:0,g:0,t:0,b:0,c:0});
         if(b.Status==='cancelled'){d.c++;return}
-        var g=Number(b.Size)||0,t=Number(b.Total)||0,bal=Number(b.Balance)||0;
-        d.n++;d.g+=g;d.t+=t;d.b+=bal;tot.n++;tot.g+=g;tot.t+=t;tot.b+=bal;
+        var g=Number(b.Size)||0;
+        d.n++;d.g+=g;tot.n++;tot.g+=g;
       });
-      $('s-count').textContent=tot.n;$('s-guests').textContent=tot.g;$('s-total').textContent=tot.t.toFixed(2);$('s-bal').textContent=tot.b.toFixed(2);
+      $('s-count').textContent=tot.n;$('s-guests').textContent=tot.g;
       var keys=Object.keys(days).sort();
       if(!keys.length){ml.innerHTML='<div class="empty">No bookings this month yet.</div>';return}
       ml.innerHTML='';
@@ -333,7 +304,7 @@ textarea{min-height:80px;resize:vertical}
         var d=days[k],row=document.createElement('button');
         row.type='button';row.className='mrow';
         var label=new Date(k+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
-        row.innerHTML='<b>'+esc(label)+'</b><span class="meta">'+d.n+' booking'+(d.n===1?'':'s')+' · '+d.g+' guests · '+money(d.t)+' · balance '+money(d.b)+(d.c?' · '+d.c+' cancelled':'')+'</span>';
+        row.innerHTML='<b>'+esc(label)+'</b><span class="meta">'+d.n+' booking'+(d.n===1?'':'s')+' · '+d.g+' guests'+(d.c?' · '+d.c+' cancelled':'')+'</span>';
         row.onclick=function(){$('d-date').value=k;setMode('day')};
         ml.appendChild(row);
       });
@@ -354,16 +325,14 @@ textarea{min-height:80px;resize:vertical}
       var act_=list.filter(function(b){return b.Status!=='cancelled'});
       var sum=function(k){return act_.reduce(function(s,b){return s+(Number(b[k])||0)},0)};
       $('s-count').textContent=act_.length;$('s-guests').textContent=sum('Size');
-      $('s-total').textContent=sum('Total').toFixed(2);$('s-bal').textContent=sum('Balance').toFixed(2);
       if(!list.length){$('rail').innerHTML='<div class="empty">No bookings for this day yet.</div>';return}
       $('rail').innerHTML='';
       list.forEach(function(b){
         var el=document.createElement('div');el.className='slip '+b.Status;
         el.innerHTML='<div class="time">'+esc(b.Time)+'<div class="meta">No. '+esc(b.BookingNo)+'</div></div>'+
           '<div class="body"><div><b>'+esc(b.Name)+'</b><span class="badge">'+esc(b.Status)+'</span></div>'+
-          '<div class="meta">'+esc(b.Size)+' guests · '+esc(b.Phone)+' · '+esc(b.Package)+'</div>'+
+          '<div class="meta">'+esc(b.Size)+' guests · '+esc(b.Phone)+'</div>'+
           (b.Details?'<div class="det">'+esc(b.Details)+'</div>':'')+
-          '<div class="money">Total '+money(b.Total)+' · Deposit '+money(b.Deposit)+' · Balance '+money(b.Balance)+'</div>'+
           '<div class="acts"></div></div>';
         var a=el.querySelector('.acts');
         function chip(txt,cls,fn){var c=document.createElement('button');c.type='button';c.className='chip '+(cls||'');c.textContent=txt;c.onclick=fn;a.appendChild(c);return c}
